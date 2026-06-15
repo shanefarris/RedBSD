@@ -13,6 +13,7 @@ of the box.
 - [System Requirements](#system-requirements)
 - [What's Included](#whats-included)
 - [Provisioning Scripts](#provisioning-scripts)
+- [Security Notes](#security-notes)
 - [Installation](#installation)
 - [First Boot](#first-boot)
 
@@ -59,7 +60,7 @@ a plain FreeBSD install. Each one handles a focused piece of the build:
 
 | Script | Purpose |
 |---|---|
-| `01_create_user.sh` | Create the default `redbsd` user (password `redbsd`), add it to wheel/operator/video, and enable SSH for deployment. |
+| `01_create_user.sh` | Create the default `redbsd` user (password `redbsd`), add it to wheel/operator/video, and enable SSH password/root login for deployment (see [Security Notes](#security-notes)). |
 | `03_xfce.sh` | Install the Xfce desktop environment, Xorg, D-Bus, Thunar, and Firefox. |
 | `04_setup-root-gui-login_SDDM.sh` | Enable the SDDM display manager for graphical login. |
 | `05_setup-vmware-tools.sh` | Install VMware guest tools (open-vm-tools) and the VMware SVGA video driver. |
@@ -82,6 +83,28 @@ a plain FreeBSD install. Each one handles a focused piece of the build:
 | `22_install_osint_tools.sh` | Install OSINT/recon tools: recon-ng, Sherlock, h8mail, PhoneInfoga, SpiderFoot, theHarvester, Holehe, Photon. |
 | `23_install_redbsd_menu.sh` | Add desktop launchers for Wireshark, Burp Suite, OWASP ZAP, Ghidra, CherryTree, Maltego, GoPhish, BloodHound CE, SpiderFoot, pwndoc, Sliver C2 (config only). |
 | `26_install_llama_cpp.sh` | Install llama.cpp with an OpenAI-compatible API server and a starter Qwen3-1.7B GGUF model for local LLM inference. |
+
+## Security Notes
+
+RedBSD's provisioning scripts make choices that are convenient for an
+isolated lab but are **not safe on an untrusted or internet-facing network**:
+
+- **Default credentials.** `01_create_user.sh` creates a `redbsd` user with
+  the password `redbsd`, a member of `wheel`, `operator`, and `video`. The
+  `root` password is whatever you set during the FreeBSD installer.
+- **SSH password and root login are enabled.** The same script sets
+  `PermitRootLogin yes`, `PasswordAuthentication yes`, and
+  `KbdInteractiveAuthentication yes` in `/etc/ssh/sshd_config` so that
+  deployment/provisioning tooling can connect with a password.
+
+Together, this means a freshly provisioned RedBSD VM accepts SSH logins as
+`root` or `redbsd` using a well-known default password. **Before connecting
+the VM to anything other than an isolated/host-only lab network**:
+
+- Change the default passwords: `passwd redbsd` and `passwd root`.
+- Harden `/etc/ssh/sshd_config` once you've installed your own SSH key, e.g.
+  set `PermitRootLogin no` and `PasswordAuthentication no`, then
+  `service sshd restart`.
 
 ## Installation
 
@@ -124,6 +147,6 @@ redbsd-version
 cat /etc/redbsd-release
 ```
 
-For SSH access during a pentest engagement, remember that RedBSD does not enable
-password-based root SSH login by default — configure `/etc/ssh/sshd_config`
-according to your lab's security requirements.
+RedBSD enables password-based root SSH login by default for deployment
+convenience — see [Security Notes](#security-notes) for why this matters and
+how to lock it down before exposing the VM to any untrusted network.
